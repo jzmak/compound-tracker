@@ -618,12 +618,16 @@ function getAccessoryBests(history) {
 }
 
 function getWeeklyMuscleSets(history) {
-  const now = new Date();
-  const weekAgo = new Date(now.getTime() - 7 * MS_PER_DAY);
+  // Calendar week, Sunday through Saturday (local time), matching the Home volume card and streak.
+  const weekStart = new Date();
+  weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+  weekStart.setHours(0, 0, 0, 0);
+  const weekEnd = new Date(weekStart.getTime() + 7 * MS_PER_DAY);
   const sets = {};
   Object.keys(MUSCLE_TARGETS).forEach(m => { sets[m] = 0; });
   history.forEach(session => {
-    if (new Date(session.date) < weekAgo) return;
+    const sd = new Date(session.date);
+    if (sd < weekStart || sd >= weekEnd) return;
     (session.exercises || []).forEach(ex => {
       const map = MUSCLE_MAP[ex.id]; if (!map) return;
       const done = (ex.sets || []).filter(s => s.completed).length;
@@ -2808,7 +2812,7 @@ function ProgressView({ history, dup, prs, accBests, bwHistory, measurements, ca
       {/* P3-b: Weekly sets by muscle group */}
       <div id="sec-week" className="bg-gray-900 rounded-2xl p-4 border border-gray-800 scroll-mt-4">
         <div className="font-semibold mb-1">Weekly Sets by Muscle</div>
-        <div className="text-xs text-gray-500 mb-3">Last 7 days · target ranges shown</div>
+        <div className="text-xs text-gray-500 mb-3">This week (Sun-Sat) · target ranges shown</div>
         <div className="space-y-2">
           {Object.entries(MUSCLE_TARGETS).map(([muscle, [lo, hi]]) => {
             const val = Math.round((muscleSets[muscle] || 0) * 10) / 10;
