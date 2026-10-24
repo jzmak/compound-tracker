@@ -131,12 +131,15 @@ const ACCESSORIES = [
   { id: "seated_leg_curl", name: "Seated Leg Curl",        pillar: "hinge", muscle: "Hamstrings", tags: [] },
   { id: "rdl",           name: "Dumbbell RDL",             pillar: "hinge", muscle: "Hamstrings", tags: [] },
   { id: "hip_thrust",    name: "Hip Thrust Machine",       pillar: "hinge", muscle: "Glutes", tags: ["duplicate"] },
-  // CORE (5)
+  // CORE (7)
   { id: "dec_crunch",    name: "Decline Crunch",           pillar: "core", muscle: "Abs", tags: [] },
   { id: "ab_wheel",      name: "Ab Wheel Rollout",         pillar: "core", muscle: "Abs", tags: [] },
   { id: "dead_bug",      name: "Dead Bug",                 pillar: "core", muscle: "Abs", tags: [] },
   { id: "cable_woodchop", name: "Cable Woodchop",          pillar: "core", muscle: "Abs", tags: [] },
   { id: "hanging_leg_raise", name: "Hanging Leg Raise",    pillar: "core", muscle: "Abs", tags: [] },
+  { id: "kneeling_cable_crunch", name: "Kneeling Cable Crunch", pillar: "core", muscle: "Abs", tags: [] },
+  // id "neck" is reused from the earlier Neck Conditioning entry so past logs and prefill carry over.
+  { id: "neck", name: "Neck Extension", pillar: "core", muscle: "Neck", tags: [], hint: "1 set = front, rear, both sides" },
 ];
 
 // Required categories now reference pillars (+ optional tag constraint) instead of ID lists.
@@ -504,7 +507,7 @@ const MUSCLE_MAP = {
   shrug: { Traps: 1.0 }, db_fly: { Chest: 1.0 },
   dec_crunch: { Abs: 1.0 }, dead_bug: { Abs: 1.0 }, ab_wheel: { Abs: 1.0 }, pallof_press: { Abs: 1.0 },
   db_row_acc: { Back: 1.0, Lats: 0.5, Biceps: 0.25 }, goblet_squat: { Quads: 1.0, Glutes: 0.5 },
-  hanging_leg_raise: { Abs: 1.0 }, sit_ups: { Abs: 1.0 }, push_ups: { Chest: 1.0, Triceps: 0.5, Shoulders: 0.25 },
+  hanging_leg_raise: { Abs: 1.0 }, kneeling_cable_crunch: { Abs: 1.0 }, sit_ups: { Abs: 1.0 }, push_ups: { Chest: 1.0, Triceps: 0.5, Shoulders: 0.25 },
   seated_leg_ext: { Quads: 1.0 }, neck: { Neck: 1.0 }, bulgarian_split: { Quads: 1.0, Glutes: 0.5 },
   db_rdl_acc: { Hamstrings: 1.0, Glutes: 0.75 },
   // New pillar-taxonomy movements
@@ -2595,10 +2598,14 @@ function LogView({
                 </div>
                 {(() => {
                   const meta = ACCESSORIES.find(a => a.id === acc.id);
+                  const hint = meta?.hint ? <div className="text-xs text-gray-400">{meta.hint}</div> : null;
+                  let second = null;
                   if (meta && (meta.tags || []).includes("duplicate")) {
-                    return <div className="text-xs text-amber-500 italic">Also a tracked compound — this entry won't progress</div>;
+                    second = <div className="text-xs text-amber-500 italic">Also a tracked compound — this entry won't progress</div>;
+                  } else if (lastDone[acc.id]) {
+                    second = <div className="text-xs text-gray-600">{daysSinceDate(lastDone[acc.id])}d ago</div>;
                   }
-                  return lastDone[acc.id] ? <div className="text-xs text-gray-600">{daysSinceDate(lastDone[acc.id])}d ago</div> : null;
+                  return <>{hint}{second}</>;
                 })()}
               </div>
               <button onClick={() => removeAccessory(idx)}
