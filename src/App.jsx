@@ -106,12 +106,13 @@ const ACCESSORIES = [
   { id: "cable_row",     name: "Cable/Machine Row",        pillar: "pull", muscle: "Back", tags: ["horizontal", "duplicate"] },
   { id: "db_row_acc",    name: "Single-Arm DB Row",        pillar: "pull", muscle: "Back", tags: ["horizontal"] },
   { id: "trx_row",       name: "TRX Row",                  pillar: "pull", muscle: "Back", tags: ["horizontal"] },
-  // DELTS / UPPER BACK (5)
+  // DELTS / UPPER BACK (6)
   { id: "face_pull",     name: "Cable Face Pull",          pillar: "delts", muscle: "RearDelts", tags: [] },
   { id: "lateral_raise", name: "Dumbbell Lateral Raise",   pillar: "delts", muscle: "Shoulders", tags: [] },
   { id: "shrug",         name: "Dumbbell Shrug",           pillar: "delts", muscle: "Traps", tags: [] },
   { id: "rear_delt_fly", name: "Seated Reverse Machine Fly", pillar: "delts", muscle: "RearDelts", tags: [] },
   { id: "y_raise",       name: "Chest-Supported Y-Raise",  pillar: "delts", muscle: "Shoulders", tags: [] },
+  { id: "isometric_barbell_shrug", name: "Isometric Barbell Shrug", pillar: "delts", muscle: "Traps", tags: [] },
   // ARMS (6)
   { id: "bicep_curl",    name: "Standing DB Bicep Curl",   pillar: "arms", muscle: "Biceps", tags: [] },
   { id: "tricep_push",   name: "Cable Tricep Pushdown",    pillar: "arms", muscle: "Triceps", tags: [] },
@@ -507,6 +508,7 @@ const MUSCLE_MAP = {
   shrug: { Traps: 1.0 }, db_fly: { Chest: 1.0 },
   dec_crunch: { Abs: 1.0 }, dead_bug: { Abs: 1.0 }, ab_wheel: { Abs: 1.0 }, pallof_press: { Abs: 1.0 },
   db_row_acc: { Back: 1.0, Lats: 0.5, Biceps: 0.25 }, goblet_squat: { Quads: 1.0, Glutes: 0.5 },
+  isometric_barbell_shrug: { Traps: 1.0 },
   hanging_leg_raise: { Abs: 1.0 }, kneeling_cable_crunch: { Abs: 1.0 }, sit_ups: { Abs: 1.0 }, push_ups: { Chest: 1.0, Triceps: 0.5, Shoulders: 0.25 },
   seated_leg_ext: { Quads: 1.0 }, neck: { Neck: 1.0 }, bulgarian_split: { Quads: 1.0, Glutes: 0.5 },
   db_rdl_acc: { Hamstrings: 1.0, Glutes: 0.75 },
