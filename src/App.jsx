@@ -218,6 +218,11 @@ function zoneForHR(hr, maxHR) {
 
 const CARDIO_TEST_REMINDER_DAYS = 28;
 
+// Weekly cardio targets, in minutes. Edit here.
+//   z2   = minutes in Zone 2 (110-128 bpm): [floor, target]
+//   hard = minutes in Zone 4 + Zone 5 (146-183 bpm): [floor (one 4x4), ceiling]
+const CARDIO_TARGETS = { z2: [90, 150], hard: [16, 32] };
+
 const MEASUREMENT_FIELDS = [
   { id: "chest", label: "Chest", unit: "in", hint: "Around the widest part, across the nipple line" },
   { id: "waist", label: "Waist", unit: "in", hint: "Around the navel, relaxed (don't suck in)" },
@@ -646,6 +651,41 @@ function getWeeklyMuscleSets(history) {
     });
   });
   return sets;
+}
+
+// Weekly cardio: minutes in Zone 2 and in hard zones (Z4-5) for the current Sun-Sat week,
+// same window as Weekly Sets by Muscle. Reads the optional zone2Min / hardMin fields on
+// cardio sessions; older entries without them count as 0. Test entries are ignored.
+function getWeeklyCardio(cardio) {
+  const weekStart = new Date();
+  weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+  weekStart.setHours(0, 0, 0, 0);
+  const weekEnd = new Date(weekStart.getTime() + 7 * MS_PER_DAY);
+  let z2 = 0, hard = 0;
+  (cardio || []).forEach(c => {
+    if (c.type !== "cardio_session") return;
+    const d = new Date(c.date);
+    if (d < weekStart || d >= weekEnd) return;
+    z2 += parseFloat(c.zone2Min) || 0;
+    hard += parseFloat(c.hardMin) || 0;
+  });
+  return { z2, hard };
+}
+
+// Range-bar status: red under the floor, green within range, amber over the top.
+// Fill caps at 100% of the top of the range; the floor tick sits at floor / top.
+function cardioRowStatus(val, lo, hi) {
+  const color = val < lo ? "#f87171" : val <= hi ? "#22c55e" : "#fbbf24";
+  return { color, pct: Math.min(100, (val / hi) * 100), tickPct: (lo / hi) * 100 };
+}
+
+// Zone minutes for the log form. Zone 2 can auto-follow duration (Ruck / Zone 2 template).
+function resolveZoneMinutes({ dur, zone2Str, hardStr, z2Auto }) {
+  const zone2Min = z2Auto ? dur : (parseFloat(zone2Str) || 0);
+  const hardMin = parseFloat(hardStr) || 0;
+  if (zone2Min < 0 || hardMin < 0) return { error: "Zone minutes can't be negative." };
+  if (zone2Min + hardMin > dur + 0.01) return { error: "Zone minutes can't add up to more than the total duration." };
+  return { zone2Min, hardMin };
 }
 
 // P3-d: lifts whose current working weight is below their trailing 8-week max on the same track
@@ -1311,14 +1351,41 @@ function CardioLogModal({ onSave, onClose, lastByModality }) {
   const [load, setLoad] = useState("");
   const [rpe, setRpe] = useState(null);
   const [error, setError] = useState("");
+  const [zone2Str, setZone2Str] = useState("");
+  const [hardStr, setHardStr] = useState("");
+  const [z2Auto, setZ2Auto] = useState(false);
+  const [template, setTemplate] = useState(null);
 
   // When modality changes, reset the per-field prefills
   function pickModality(id) {
     setModality(id);
+    setTemplate(null);
     setError("");
   }
 
   const ph = (field, fallback) => (lastByModality[modality]?.[field] != null ? String(lastByModality[modality][field]) : fallback);
+
+  // Effective duration: typed value, else the last-session placeholder, else 0.
+  const effectiveDur = parseFloat(duration) || parseFloat(ph("duration", "0")) || 0;
+
+  // Norwegian 4x4: 10 warm-up + 4 x 4 hard + 3 x 3 easy + 10 cool-down = 45 min, 16 hard.
+  function applyNorwegian() {
+    setTemplate("n44");
+    setDuration("45");
+    setHardStr("16");
+    setZone2Str("");
+    setZ2Auto(false);
+    setError("");
+  }
+  // Ruck / Zone 2: Zone 2 minutes follow the duration until edited.
+  function applyRuckZ2() {
+    setModality("ruck");
+    setTemplate("ruckz2");
+    setHardStr("");
+    setZone2Str("");
+    setZ2Auto(true);
+    setError("");
+  }
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-6">
@@ -1337,6 +1404,20 @@ function CardioLogModal({ onSave, onClose, lastByModality }) {
         </div>
         {mod?.flag && <div className="text-xs text-amber-500 italic mb-3">{mod.flag}</div>}
 
+        <div className="text-xs text-gray-400 mt-3 mb-1">Templates</div>
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={applyNorwegian}
+            className={`py-2 rounded-xl text-xs font-semibold border ${template === "n44" ? "bg-teal-900 border-teal-600 text-teal-200" : "bg-gray-800 border-gray-700 text-gray-300"}`}>
+            Norwegian 4x4
+          </button>
+          <button onClick={applyRuckZ2}
+            className={`py-2 rounded-xl text-xs font-semibold border ${template === "ruckz2" ? "bg-teal-900 border-teal-600 text-teal-200" : "bg-gray-800 border-gray-700 text-gray-300"}`}>
+            Ruck / Zone 2
+          </button>
+        </div>
+        {template === "n44" && <div className="text-xs text-gray-500 mt-2">Plan: 10 min warm-up, 4 rounds of 4 min at 156-174 bpm with 3 min easy between, 10 min cool-down.</div>}
+        {template === "ruckz2" && <div className="text-xs text-gray-500 mt-2">Zone 2 minutes follow your duration. Edit the field if part of it wasn't in zone.</div>}
+
         <div className="space-y-3 mt-3">
           <div className="flex items-center gap-3">
             <span className="text-sm text-gray-400 w-24">Duration</span>
@@ -1352,6 +1433,20 @@ function CardioLogModal({ onSave, onClose, lastByModality }) {
               className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-center text-sm font-bold text-white outline-none" />
             <span className="text-xs text-gray-500 w-8">bpm</span>
           </div>
+          <div>
+            <div className="text-sm text-gray-400 mb-1">Zone 2 min (110-128 bpm)</div>
+            <input type="number" inputMode="numeric" min="0" placeholder="0"
+              value={z2Auto ? (effectiveDur ? String(effectiveDur) : "") : zone2Str}
+              onChange={e => { setZone2Str(e.target.value); setZ2Auto(false); setError(""); }}
+              className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-center text-sm font-bold text-white outline-none" />
+          </div>
+          <div>
+            <div className="text-sm text-gray-400 mb-1">Hard min (146+ bpm)</div>
+            <input type="number" inputMode="numeric" min="0" placeholder="0" value={hardStr}
+              onChange={e => { setHardStr(e.target.value); setError(""); }}
+              className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-center text-sm font-bold text-white outline-none" />
+          </div>
+          <div className="text-xs text-gray-500">From Garmin Connect time in zone, not average HR.</div>
           {mod?.hasLoad && (
             <div className="flex items-center gap-3">
               <span className="text-sm text-gray-400 w-24">Load</span>
@@ -1383,6 +1478,8 @@ function CardioLogModal({ onSave, onClose, lastByModality }) {
             if (!dur || dur <= 0) { setError("Enter a duration."); return; }
             const hr = avgHR ? parseFloat(avgHR) : null;
             if (hr != null && (hr < 60 || hr > 220)) { setError("Avg HR looks off (60-220)."); return; }
+            const zones = resolveZoneMinutes({ dur, zone2Str, hardStr, z2Auto });
+            if (zones.error) { setError(zones.error); return; }
             onSave({
               type: "cardio_session",
               modality,
@@ -1390,6 +1487,8 @@ function CardioLogModal({ onSave, onClose, lastByModality }) {
               avgHR: hr,
               load: mod?.hasLoad ? (parseFloat(load) || parseFloat(ph("load", "30")) || null) : null,
               rpe,
+              zone2Min: zones.zone2Min,
+              hardMin: zones.hardMin,
             });
           }} className="flex-1 bg-teal-700 text-white py-3 rounded-xl text-sm font-semibold">Save</button>
         </div>
@@ -2782,6 +2881,7 @@ function ProgressView({ history, dup, prs, accBests, bwHistory, measurements, ca
   const volumeData = useMemo(() => getVolumeHistory(cleanHist), [cleanHist]);
   const calendarData = useMemo(() => getCalendarData(cleanHist, cardio), [cleanHist, cardio]);
   const muscleSets = useMemo(() => getWeeklyMuscleSets(cleanHist), [cleanHist]);
+  const weeklyCardio = useMemo(() => getWeeklyCardio(cardio), [cardio]);
   const regressions = useMemo(() => getRegressions(cleanHist, dup), [cleanHist, dup]);
   return (
     <div className="p-4 space-y-5">
@@ -2842,6 +2942,37 @@ function ProgressView({ history, dup, prs, accBests, bwHistory, measurements, ca
           })}
         </div>
         <div className="text-xs text-gray-600 mt-3">Estimates from completed sets. Secondary muscles get partial credit.</div>
+      </div>
+
+      {/* Weekly Cardio: range bars with a floor tick */}
+      <div id="sec-cardio" className="bg-gray-900 rounded-2xl p-4 border border-gray-800 scroll-mt-4">
+        <div className="font-semibold mb-1">Weekly Cardio</div>
+        <div className="text-xs text-gray-500 mb-3">This week (Sun-Sat) · floor tick, target range</div>
+        <div className="space-y-2">
+          {[
+            { label: "Zone 2 minutes", val: weeklyCardio.z2, range: CARDIO_TARGETS.z2 },
+            { label: "Hard intervals (Z4-5)", val: weeklyCardio.hard, range: CARDIO_TARGETS.hard },
+          ].map(row => {
+            const [lo, hi] = row.range;
+            const val = Math.round(row.val);
+            const { color, pct, tickPct } = cardioRowStatus(val, lo, hi);
+            return (
+              <div key={row.label}>
+                <div className="flex justify-between text-xs mb-0.5">
+                  <span className="text-gray-300">{row.label}</span>
+                  <span style={{ color }}>{val} / {lo}-{hi}</span>
+                </div>
+                <div className="relative">
+                  <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
+                  </div>
+                  <div className="absolute bg-gray-400" style={{ left: `${tickPct}%`, top: "50%", width: 2, height: 10, transform: "translate(-50%, -50%)" }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="text-xs text-gray-600 mt-3">Deliberate cardio only. Dog walks not counted. Count time in zone, not average HR.</div>
       </div>
 
       {/* Training Calendar */}
@@ -3299,7 +3430,7 @@ function ProgressView({ history, dup, prs, accBests, bwHistory, measurements, ca
         return (
           <>
             {tests.length >= 2 && (
-              <div id="sec-cardio" className="bg-gray-900 rounded-2xl p-4 border border-gray-800 scroll-mt-4">
+              <div id="sec-cardio-test" className="bg-gray-900 rounded-2xl p-4 border border-gray-800 scroll-mt-4">
                 <div className="font-semibold mb-1">Fixed-Workload HR</div>
                 <div className="text-xs text-gray-500 mb-3">{proto ? `${proto.speed} mph · ${proto.grade}% grade` : ""} · lower is better</div>
                 <ResponsiveContainer width="100%" height={110}>
